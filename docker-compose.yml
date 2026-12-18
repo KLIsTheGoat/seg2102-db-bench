@@ -1,0 +1,24 @@
+﻿services:
+  mongodb:
+    image: mongo:7
+    container_name: seg2102-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+
+  cockroachdb:
+    image: cockroachdb/cockroach:v24.1.1
+    container_name: seg2102-cockroach
+    command: start-single-node --insecure
+    ports:
+      - "26257:26257"
+      - "8081:8080"
+    volumes:
+      - cockroach_data:/cockroach/cockroach-data
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+  cockroach_data:
