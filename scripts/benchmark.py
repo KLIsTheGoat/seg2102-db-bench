@@ -1,8 +1,8 @@
-﻿import argparse
+import argparse
 import csv
 import os
-import time
 import statistics
+import time
 from datetime import datetime, timezone
 
 import psutil
@@ -26,6 +26,8 @@ def run_mongo(count, batch_size, runs):
 
     for run_id in range(1, runs + 1):
         col.drop()
+        col.create_index("category")
+
         docs = [
             {
                 "_id": i,
@@ -41,8 +43,6 @@ def run_mongo(count, batch_size, runs):
             col.insert_many(docs[start : start + batch_size], ordered=False)
         insert_sec = time.perf_counter() - t0
 
-        col.create_index("category")
-
         read_lat = []
         for i in range(1, min(count, 2000) + 1, 2):
             s = time.perf_counter()
@@ -50,31 +50,38 @@ def run_mongo(count, batch_size, runs):
             read_lat.append((time.perf_counter() - s) * 1000.0)
 
         t0 = time.perf_counter()
-        scan_count = sum(1 for _ in col.find({"category": "cat_5", "amount": {"": 50.0}}))
+        scan_count = sum(
+            1 for _ in col.find({"category": "cat_5", "amount": {"$gte": 50.0}})
+        )
         scan_sec = time.perf_counter() - t0
 
         t0 = time.perf_counter()
         ops = [
-            ReplaceOne({"_id": i}, {**docs[i - 1], "amount": docs[i - 1]["amount"] + 1.25})
+            ReplaceOne(
+                {"_id": i},
+                {**docs[i - 1], "amount": docs[i - 1]["amount"] + 1.25},
+            )
             for i in range(1, min(count, 2000) + 1, 4)
         ]
         for start in range(0, len(ops), batch_size):
             col.bulk_write(ops[start : start + batch_size], ordered=False)
         update_sec = time.perf_counter() - t0
 
-        rows.append({
-            "db": "mongodb",
-            "run": run_id,
-            "count": count,
-            "insert_ops_per_sec": round(count / insert_sec, 2),
-            "point_read_avg_ms": round(statistics.mean(read_lat), 4),
-            "point_read_p95_ms": round(percentile(read_lat, 0.95), 4),
-            "scan_sec": round(scan_sec, 4),
-            "scan_rows": scan_count,
-            "update_sec": round(update_sec, 4),
-            "cpu_pct": psutil.cpu_percent(interval=None),
-            "ram_pct": psutil.virtual_memory().percent,
-        })
+        rows.append(
+            {
+                "db": "mongodb",
+                "run": run_id,
+                "count": count,
+                "insert_ops_per_sec": round(count / insert_sec, 2),
+                "point_read_avg_ms": round(statistics.mean(read_lat), 4),
+                "point_read_p95_ms": round(percentile(read_lat, 0.95), 4),
+                "scan_sec": round(scan_sec, 4),
+                "scan_rows": scan_count,
+                "update_sec": round(update_sec, 4),
+                "cpu_pct": psutil.cpu_percent(interval=None),
+                "ram_pct": psutil.virtual_memory().percent,
+            }
+        )
 
     client.close()
     return rows
@@ -90,19 +97,26 @@ def run_cockroach(count, batch_size, runs):
     with psycopg.connect(dsn, autocommit=True) as conn:
         for run_id in range(1, runs + 1):
             conn.execute("DROP TABLE IF EXISTS records")
-            conn.execute("""
+            conn.execute(
+                """
                 CREATE TABLE records (
                     id INT PRIMARY KEY,
                     category STRING NOT NULL,
                     amount DECIMAL(10,2) NOT NULL,
                     payload STRING NOT NULL
                 )
-            """)
+                """
+            )
             conn.execute("CREATE INDEX idx_records_category ON records (category)")
 
             payload = "record-" + ("x" * 64)
             records = [
-                (i, f"cat_{i % 20}", round(((i * 17) % 10000) / 100.0, 2), f"{payload}-{i}")
+                (
+                    i,
+                    f"cat_{i % 20}",
+                    round(((i * 17) % 10000) / 100.0, 2),
+                    f"{payload}-{i}",
+                )
                 for i in range(1, count + 1)
             ]
 
@@ -111,13 +125,19 @@ def run_cockroach(count, batch_size, runs):
                 batch = records[start : start + batch_size]
                 placeholders = ",".join(["(%s,%s,%s,%s)"] * len(batch))
                 params = [v for r in batch for v in r]
-                conn.execute(f"INSERT INTO records (id, category, amount, payload) VALUES {placeholders}", params)
+                conn.execute(
+                    f"INSERT INTO records (id, category, amount, payload) VALUES {placeholders}",
+                    params,
+                )
             insert_sec = time.perf_counter() - t0
 
             read_lat = []
             for i in range(1, min(count, 2000) + 1, 2):
                 s = time.perf_counter()
-                conn.execute("SELECT id, amount FROM records WHERE id = %s", (i,)).fetchone()
+                conn.execute(
+                    "SELECT id, amount FROM records WHERE id = %s",
+                    (i,),
+                ).fetchone()
                 read_lat.append((time.perf_counter() - s) * 1000.0)
 
             t0 = time.perf_counter()
@@ -131,22 +151,27 @@ def run_cockroach(count, batch_size, runs):
             ids = list(range(1, min(count, 2000) + 1, 4))
             for start in range(0, len(ids), batch_size):
                 chunk = ids[start : start + batch_size]
-                conn.execute("UPDATE records SET amount = amount + 1.25 WHERE id = ANY(%s)", (chunk,))
+                conn.execute(
+                    "UPDATE records SET amount = amount + 1.25 WHERE id = ANY(%s)",
+                    (chunk,),
+                )
             update_sec = time.perf_counter() - t0
 
-            rows.append({
-                "db": "cockroachdb",
-                "run": run_id,
-                "count": count,
-                "insert_ops_per_sec": round(count / insert_sec, 2),
-                "point_read_avg_ms": round(statistics.mean(read_lat), 4),
-                "point_read_p95_ms": round(percentile(read_lat, 0.95), 4),
-                "scan_sec": round(scan_sec, 4),
-                "scan_rows": scan_rows,
-                "update_sec": round(update_sec, 4),
-                "cpu_pct": psutil.cpu_percent(interval=None),
-                "ram_pct": psutil.virtual_memory().percent,
-            })
+            rows.append(
+                {
+                    "db": "cockroachdb",
+                    "run": run_id,
+                    "count": count,
+                    "insert_ops_per_sec": round(count / insert_sec, 2),
+                    "point_read_avg_ms": round(statistics.mean(read_lat), 4),
+                    "point_read_p95_ms": round(percentile(read_lat, 0.95), 4),
+                    "scan_sec": round(scan_sec, 4),
+                    "scan_rows": scan_rows,
+                    "update_sec": round(update_sec, 4),
+                    "cpu_pct": psutil.cpu_percent(interval=None),
+                    "ram_pct": psutil.virtual_memory().percent,
+                }
+            )
 
     return rows
 
