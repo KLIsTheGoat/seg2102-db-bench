@@ -38,11 +38,17 @@ def run_mongo(count, batch_size, runs):
             for i in range(1, count + 1)
         ]
 
+        col.create_index("category")
+
         t0 = time.perf_counter()
         for start in range(0, count, batch_size):
             col.insert_many(docs[start : start + batch_size], ordered=False)
         insert_sec = time.perf_counter() - t0
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> 22043f4 (Fix MongoDB gte scan filter, align index order, and update 1000-row results)
         read_lat = []
         for i in range(1, min(count, 2000) + 1, 2):
             s = time.perf_counter()
@@ -50,9 +56,13 @@ def run_mongo(count, batch_size, runs):
             read_lat.append((time.perf_counter() - s) * 1000.0)
 
         t0 = time.perf_counter()
+<<<<<<< HEAD
         scan_count = sum(
             1 for _ in col.find({"category": "cat_5", "amount": {"$gte": 50.0}})
         )
+=======
+        scan_count = sum(1 for _ in col.find({"category": "cat_5", "amount": {"$gte": 50.0}}))
+>>>>>>> 22043f4 (Fix MongoDB gte scan filter, align index order, and update 1000-row results)
         scan_sec = time.perf_counter() - t0
 
         t0 = time.perf_counter()
