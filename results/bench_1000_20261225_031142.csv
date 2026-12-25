@@ -1,0 +1,5 @@
+db,run,count,insert_ops_per_sec,point_read_avg_ms,point_read_p95_ms,scan_sec,scan_rows,update_sec,cpu_pct,ram_pct
+mongodb,1,1000,11104.35,0.4426,0.5574,0.0006,21,0.0481,4.5,62.7
+mongodb,2,1000,10608.67,0.42,0.5032,0.0006,21,0.0473,5.1,62.7
+cockroachdb,1,1000,38302.14,0.8028,0.9465,0.0021,21,0.0048,10.4,62.7
+cockroachdb,2,1000,15255.02,0.8272,0.9742,0.0022,21,0.0048,10.4,62.7

@@ -1,0 +1,8 @@
+timestamp_utc,db,category,test_name,expected,actual,status
+2026-12-25T03:11:08.340929+00:00,mongodb,data_integrity,duplicate_pk_reject,DuplicateKeyError,DuplicateKeyError,PASS
+2026-12-25T03:11:08.341934+00:00,mongodb,data_integrity,txn_rollback,rollback or standalone_limitation,"Transaction numbers are only allowed on a replica set member or mongos, full error: {'ok': 0.0, 'errmsg': 'Transaction numbers are only allowed on a replica set member or mongos', 'code': 20, 'codeName': 'IllegalOperation'}",NOTE
+2026-12-25T03:11:08.370806+00:00,mongodb,access_control,readonly_write_denied,Unauthorized error,"Authentication failed., full error: {'ok': 0.0, 'errmsg': 'Authentication failed.', 'code': 18, 'codeName': 'AuthenticationFailed'}",PASS
+2026-12-25T03:11:08.451136+00:00,cockroachdb,data_integrity,duplicate_pk_reject,UniqueViolation,UniqueViolation,PASS
+2026-12-25T03:11:08.451136+00:00,cockroachdb,data_integrity,not_null_reject,NotNullViolation,NotNullViolation,PASS
+2026-12-25T03:11:08.460698+00:00,cockroachdb,data_integrity,txn_rollback,count==0,count==0,PASS
+2026-12-25T03:11:08.474702+00:00,cockroachdb,access_control,readonly_write_denied,InsufficientPrivilege,user bench_reader does not have INSERT privilege on relation integrity_probe,PASS
